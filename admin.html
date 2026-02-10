@@ -3,76 +3,93 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>Admin Pesan Rahasia</title>
-<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<title>Admin Album</title>
 <style>
-body{background:#000;color:cyan;font-family:Arial;padding:16px}
-.login{max-width:320px;margin:80px auto;text-align:center}
-input,button,textarea{width:100%;padding:8px;margin-top:8px;background:#000;color:cyan;border:1px solid cyan;border-radius:6px}
-.card{border:1px solid cyan;padding:10px;margin:10px 0;border-radius:8px}
+body{margin:0;min-height:100vh;background:#0b1220;color:#e5f0ff;display:flex;align-items:center;justify-content:center;font-family:sans-serif}
+.card{background:rgba(255,255,255,.06);backdrop-filter:blur(14px);border-radius:16px;padding:16px;width:96%;max-width:900px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}
+.grid div{position:relative}
+.grid img{width:100%;border-radius:10px}
+.del{position:absolute;top:6px;right:6px;background:#ff4d4f;color:white;border:0;border-radius:6px;padding:4px 6px;cursor:pointer}
+.btn{padding:10px 14px;border-radius:10px;border:0;background:#00e5ff;font-weight:600;cursor:pointer}
+.hidden{display:none}
 </style>
 </head>
 <body>
 
-<div id="login" class="login">
-  <h3>🔐 Login Admin</h3>
-  <input type="password" id="pass" placeholder="Password admin">
-  <button onclick="login()">Masuk</button>
+<div class="card" id="loginBox">
+  <h2>🔐 Admin Login</h2>
+  <input id="password" type="password" placeholder="Password admin..." />
+  <button class="btn" onclick="login()">Masuk</button>
+  <p id="err" style="color:#ff6b6b"></p>
 </div>
 
-<div id="panel" style="display:none;">
-  <h2>📥 Inbox Pesan</h2>
-  <div id="list"></div>
+<div class="card hidden" id="app">
+  <h2>🧑‍💻 Admin Panel</h2>
+  <input id="files" type="file" multiple accept="image/*">
+  <button class="btn" onclick="upload()">Upload</button>
+  <div class="grid" id="grid"></div>
 </div>
 
-<script>
-  const ADMIN_PASS = "ganti_password_lu";
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+import { getFirestore, collection, addDoc, deleteDoc, doc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 
-  const firebaseConfig = {
-    apiKey: "AIzaSyDWjHRTVgDX4uPVzYwTmJBiwmwwRuWlwZQ",
-    authDomain: "relz-f400d.firebaseapp.com",
-    projectId: "relz-f400d",
-    storageBucket: "relz-f400d.firebasestorage.app",
-    messagingSenderId: "413756435015",
-    appId: "1:413756435015:web:29c68cb4d9d39591fa1f62",
-    measurementId: "G-BE9EZM88D5"
-  };
+const firebaseConfig = {
+  apiKey: "AIzaSyBy8duxb-hWPI4Lwo9IYoDfpEgM5O2esg0",
+  authDomain: "relzgntg-7cdaf.firebaseapp.com",
+  projectId: "relzgntg-7cdaf",
+};
 
-  firebase.initializeApp(firebaseConfig);
-  const db = firebase.firestore();
+const ADMIN_PASS = "admin123"; // ganti
+const IMGBB_API_KEY = "8f0584bb3adf1989b17058d3049529e9"; // contoh bentuk: d71ec46caf9ce40518505377b9f1017f
 
-  function login(){
-    if(document.getElementById("pass").value === ADMIN_PASS){
-      document.getElementById("login").style.display="none";
-      document.getElementById("panel").style.display="block";
-      loadInbox();
-    } else {
-      alert("Password salah!");
+const appFirebase = initializeApp(firebaseConfig);
+const db = getFirestore(appFirebase);
+
+window.login = function(){
+  if(password.value === ADMIN_PASS){
+    loginBox.style.display="none";
+    app.classList.remove("hidden");
+    loadPhotos();
+  } else err.textContent="Password salah!";
+}
+
+async function upload(){
+  for(const f of files.files){
+    const fd = new FormData();
+    fd.append("image", f);
+    const res = await fetch(`https://api.imgbb.com/1/upload?key=${IMGBB_API_KEY}`, {
+      method:"POST",
+      body: fd
+    });
+    const json = await res.json();
+    if(json.success){
+      await addDoc(collection(db, "photos"), { url: json.data.url, ts: Date.now() });
     }
   }
+  files.value="";
+}
 
-  function loadInbox(){
-    db.collection("messages").orderBy("time","desc").onSnapshot(snap=>{
-      let html = "";
-      snap.forEach(doc=>{
-        html += `
-          <div class="card">
-            <p><b>Pesan:</b> ${doc.data().text}</p>
-            <textarea id="r${doc.id}" placeholder="Balasan...">${doc.data().reply || ""}</textarea>
-            <button onclick="reply('${doc.id}')">Kirim Balasan</button>
-          </div>
-        `;
-      });
-      document.getElementById("list").innerHTML = html;
+function loadPhotos(){
+  onSnapshot(collection(db, "photos"), (snap)=>{
+    grid.innerHTML="";
+    snap.forEach(d=>{
+      const wrap = document.createElement("div");
+      const img = document.createElement("img");
+      img.src = d.data().url;
+
+      const del = document.createElement("button");
+      del.className = "del";
+      del.textContent = "X";
+      del.onclick = ()=> deleteDoc(doc(db, "photos", d.id));
+
+      wrap.appendChild(img);
+      wrap.appendChild(del);
+      grid.appendChild(wrap);
     });
-  }
-
-  function reply(id){
-    const val = document.getElementById("r"+id).value;
-    db.collection("messages").doc(id).update({ reply: val })
-      .catch(err=>alert("Update error: " + err.message));
-  }
+  });
+}
 </script>
 </body>
 </html>
