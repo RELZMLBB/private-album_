@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Admin Pesan Rahasia</title>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<style>
+body{background:#000;color:cyan;font-family:Arial;padding:16px}
+.login{max-width:320px;margin:80px auto;text-align:center}
+input,button,textarea{width:100%;padding:8px;margin-top:8px;background:#000;color:cyan;border:1px solid cyan;border-radius:6px}
+.card{border:1px solid cyan;padding:10px;margin:10px 0;border-radius:8px}
+</style>
+</head>
+<body>
+
+<div id="login" class="login">
+  <h3>🔐 Login Admin</h3>
+  <input type="password" id="pass" placeholder="Password admin">
+  <button onclick="login()">Masuk</button>
+</div>
+
+<div id="panel" style="display:none;">
+  <h2>📥 Inbox Pesan</h2>
+  <div id="list"></div>
+</div>
+
+<script>
+  const ADMIN_PASS = "ganti_password_lu";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyDWjHRTVgDX4uPVzYwTmJBiwmwwRuWlwZQ",
+    authDomain: "relz-f400d.firebaseapp.com",
+    projectId: "relz-f400d",
+    storageBucket: "relz-f400d.firebasestorage.app",
+    messagingSenderId: "413756435015",
+    appId: "1:413756435015:web:29c68cb4d9d39591fa1f62",
+    measurementId: "G-BE9EZM88D5"
+  };
+
+  firebase.initializeApp(firebaseConfig);
+  const db = firebase.firestore();
+
+  function login(){
+    if(document.getElementById("pass").value === ADMIN_PASS){
+      document.getElementById("login").style.display="none";
+      document.getElementById("panel").style.display="block";
+      loadInbox();
+    } else {
+      alert("Password salah!");
+    }
+  }
+
+  function loadInbox(){
+    db.collection("messages").orderBy("time","desc").onSnapshot(snap=>{
+      let html = "";
+      snap.forEach(doc=>{
+        html += `
+          <div class="card">
+            <p><b>Pesan:</b> ${doc.data().text}</p>
+            <textarea id="r${doc.id}" placeholder="Balasan...">${doc.data().reply || ""}</textarea>
+            <button onclick="reply('${doc.id}')">Kirim Balasan</button>
+          </div>
+        `;
+      });
+      document.getElementById("list").innerHTML = html;
+    });
+  }
+
+  function reply(id){
+    const val = document.getElementById("r"+id).value;
+    db.collection("messages").doc(id).update({ reply: val })
+      .catch(err=>alert("Update error: " + err.message));
+  }
+</script>
+</body>
+</html>
